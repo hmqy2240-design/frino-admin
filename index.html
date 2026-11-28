@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>FRINO ADMIN</title>
+<title>FRINO ADMIN V3</title>
 <style>
 :root{color-scheme:dark;--bg:#100d19;--panel:rgba(34,26,51,.78);--line:rgba(210,185,255,.16);--purple:#9b6cff;--text:#f7f1ff;--muted:#b9abc9}
 *{box-sizing:border-box}body{margin:0;min-height:100vh;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;color:var(--text);background:radial-gradient(ellipse at 20% 0%,#38215c 0,transparent 42%),linear-gradient(145deg,#100d19,#171126 65%,#0c0b13);display:grid;place-items:center;padding:22px}
@@ -45,18 +45,18 @@ button{width:100%;border:0;border-radius:14px;padding:14px;margin-top:20px;backg
 <div class="top"><div><h2 style="margin:0">لوحة التحكم</h2><small style="color:var(--muted)">مرحباً بك في FRINO</small></div><span class="pill">ADMIN</span><button id="logout">خروج</button></div>
 <div class="stats"><div class="stat"><small>حالة الاتصال</small><strong id="conn">متصل</strong></div><div class="stat"><small>طلبات الدعم</small><strong id="ticketCount">—</strong></div></div>
 <div class="section"><h3>طلبات الدعم الأخيرة</h3><div id="tickets" style="color:var(--muted);font-size:13px">جارٍ التحميل…</div></div>
-<div class="foot">FRINO ADMIN • <span id="version">0.3.0</span></div>
-</section><div class="foot">FRINO CLOUD • لوحة الإدارة • الإصدار 0.3.0</div>
+<div class="foot">FRINO ADMIN • <span id="version">3.0.0</span></div>
+</section><div class="foot">FRINO CLOUD • لوحة الإدارة • V3.0.0</div>
 </main>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
 const SUPABASE_URL="https://cfgmdxfkkhtkxsfpsbqr.supabase.co";
 const SUPABASE_KEY="sb_publishable_WSvG5ePRgF1JlBsOXEo7Dw_7gi45sTR";
 const ADMIN_EMAIL="hmqy2240@gmail.com";
+if(!window.supabase?.createClient){document.body.innerHTML='<main style="font-family:system-ui;padding:24px;color:white;background:#100d19;min-height:100vh"><h2>تعذر تحميل خدمة الاتصال</h2><p>تأكد من اتصال الإنترنت ثم أعد تحميل الصفحة.</p></main>';throw new Error('Supabase JS CDN did not load');}
 const db=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
 const $=id=>document.getElementById(id);
 function msg(t){$("loginMsg").textContent=t}
-function cleanRedirectUrl(){const u=new URL(window.location.href);u.search="";u.hash="";return u.href}
 function showPanel(name){
  ["login","signup","forgot","dashboard"].forEach(id=>$(id).classList.toggle("hidden",id!==name));
 }
@@ -70,7 +70,7 @@ $("signupBtn").onclick=async()=>{
  if(password.length<8){$("signupMsg").textContent="كلمة المرور يجب أن تكون 8 أحرف على الأقل.";return}
  if(password!==confirm){$("signupMsg").textContent="كلمتا المرور غير متطابقتين.";return}
  $("signupBtn").disabled=true;$("signupMsg").textContent="جارٍ إنشاء الحساب…";
- const {data,error}=await db.auth.signUp({email,password,options:{emailRedirectTo:cleanRedirectUrl()}});
+ const {data,error}=await db.auth.signUp({email,password,options:{emailRedirectTo:window.location.href}});
  $("signupBtn").disabled=false;
  $("signupMsg").textContent=error?("تعذر إنشاء الحساب: "+error.message):
  "تم إرسال طلب إنشاء الحساب. تحقق من بريدك الإلكتروني لتأكيده. تنبيه: إنشاء حساب Auth لا يمنح صلاحية المدير؛ يجب أن يكون الحساب معتمداً في جدول frino_admin_profiles.";
@@ -80,37 +80,51 @@ $("forgotBtn").onclick=async()=>{
  if(email!==ADMIN_EMAIL){$("forgotMsg").textContent="استخدم بريد المدير المعتمد.";return}
  if(location.protocol==="content:"||location.protocol==="file:"){ $("forgotMsg").textContent="لا يمكن إكمال الاستعادة من نسخة محلية. انشر لوحة الإدارة على رابط HTTPS أولاً، وأضف الرابط إلى Supabase Authentication → URL Configuration → Redirect URLs، ثم أعد المحاولة.";return}
  $("forgotBtn").disabled=true;$("forgotMsg").textContent="جارٍ إرسال الرابط…";
- const {error}=await db.auth.resetPasswordForEmail(email,{redirectTo:cleanRedirectUrl()});
+ const {error}=await db.auth.resetPasswordForEmail(email,{redirectTo:window.location.origin});
  $("forgotBtn").disabled=false;
  $("forgotMsg").textContent=error?("تعذر إرسال الرابط: "+error.message):"إذا كان البريد مسجلاً، سيصلك رابط استعادة كلمة المرور. افحص الوارد والرسائل غير المرغوبة.";
 };
 async function showDashboard(){
  showPanel("dashboard");
  $("conn").textContent="متصل";
- const {data:settings}=await db.from("frino_app_settings").select("setting_value").eq("setting_key","general").maybeSingle();
- if(settings?.setting_value?.version)$("version").textContent=settings.setting_value.version;
- const {data,error}=await db.from("frino_support_tickets").select("id,user_email,category,details,status,created_at").order("created_at",{ascending:false}).limit(10);
- if(error){$("tickets").textContent="تعذّر تحميل الطلبات: "+error.message;$("ticketCount").textContent="—";return}
- $("ticketCount").textContent=String(data.length);
- $("tickets").innerHTML=data.length?data.map(t=>`<div class="ticket"><b>${escapeHtml(t.category||"طلب دعم")}</b> <span class="pill">${escapeHtml(t.status||"new")}</span><p>${escapeHtml(t.details||"")}</p><small>${escapeHtml(t.user_email||"")} • ${new Date(t.created_at).toLocaleString("ar")}</small></div>`).join(""):"لا توجد طلبات دعم حالياً.";
+ try{
+  const {data,error}=await db.from("frino_support_tickets").select("id,user_email,category,details,status,created_at").order("created_at",{ascending:false}).limit(10);
+  if(error){$("tickets").textContent="تعذّر تحميل الطلبات: "+error.message;$("ticketCount").textContent="—";return}
+  const rows=data||[];
+  $("ticketCount").textContent=String(rows.length);
+  $("tickets").innerHTML=rows.length?rows.map(t=>`<div class="ticket"><b>${escapeHtml(t.category||"طلب دعم")}</b> <span class="pill">${escapeHtml(t.status||"new")}</span><p>${escapeHtml(t.details||"")}</p><small>${escapeHtml(t.user_email||"")} • ${new Date(t.created_at).toLocaleString("ar")}</small></div>`).join(""):"لا توجد طلبات دعم حالياً.";
+ }catch(e){$("conn").textContent="مشكلة اتصال";$("tickets").textContent="تعذّر الاتصال بقاعدة البيانات: "+(e?.message||"خطأ غير معروف");$("ticketCount").textContent="—";}
 }
 function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
-$("loginBtn").onclick=async()=>{
+async function verifyAdmin(){
+ const {data,error}=await db.rpc("frino_is_admin");
+ if(error)throw new Error("تعذّر التحقق من صلاحية المدير: "+error.message+". تأكد من وجود دالة frino_is_admin في Supabase.");
+ return data===true;
+}
+async function login(){
  const username=$("username").value.trim(),password=$("password").value;
  if(username!=="hasan"){msg("اسم المستخدم غير صحيح.");return}
  if(!password){msg("اكتب كلمة المرور.");return}
  $("loginBtn").disabled=true;msg("جارٍ التحقق من الحساب…");
- const {data,error}=await db.auth.signInWithPassword({email:ADMIN_EMAIL,password});
- if(error){msg("فشل تسجيل الدخول: "+error.message);$("loginBtn").disabled=false;return}
- const {data:profile,error:profileError}=await db.from("frino_admin_profiles").select("user_id,username").eq("user_id",data.user.id).maybeSingle();
- if(profileError||!profile||profile.username!=="hasan"){
-   await db.auth.signOut();
-   const reason=profileError?`\nتفاصيل Supabase: ${profileError.message} (code: ${profileError.code||"بدون رمز"})`:"\nلم يتم العثور على سجل مطابق لمعرّف حساب Auth الحالي، أو أن سياسة RLS تمنع قراءته.";
-   msg("تعذّر التحقق من صلاحية المدير."+reason+"\nتأكد أن user_id في frino_admin_profiles يطابق UUID لحساب البريد المعتمد، وأن المستخدم authenticated لديه صلاحية SELECT وسياسة قراءة لسجله.");
-   $("loginBtn").disabled=false;return;
- }
- $("loginBtn").disabled=false;await showDashboard();
-};
+ try{
+  const {data,error}=await db.auth.signInWithPassword({email:ADMIN_EMAIL,password});
+  if(error)throw new Error("فشل تسجيل الدخول: "+error.message);
+  const allowed=await verifyAdmin();
+  if(!allowed){await db.auth.signOut();throw new Error("تم تسجيل الدخول، لكن هذا الحساب لا يملك صلاحية مدير FRINO. لا تغيّر إعدادات BATTAL NET؛ يلزم اعتماد هذا المستخدم في جدول FRINO.");}
+  msg("");await showDashboard();
+ }catch(e){msg(e?.message||"حدث خطأ غير متوقع أثناء تسجيل الدخول.");}
+ finally{$("loginBtn").disabled=false;}
+}
+$("loginBtn").onclick=login;
+$("password").addEventListener("keydown",e=>{if(e.key==="Enter")login()});
+$("username").addEventListener("keydown",e=>{if(e.key==="Enter")$("password").focus()});
 $("logout").onclick=async()=>{await db.auth.signOut();showPanel("login");$("password").value="";msg("تم تسجيل الخروج.")};
-(async()=>{const {data}=await db.auth.getSession();if(data.session){const {data:p,error:e}=await db.from("frino_admin_profiles").select("user_id,username").eq("user_id",data.session.user.id).maybeSingle();if(!e&&p?.username==="hasan")showDashboard();else {await db.auth.signOut();if(e)msg("تعذّر التحقق من المدير: "+e.message)}}})();
+(async()=>{
+ try{
+  const {data,error}=await db.auth.getSession();
+  if(error||!data?.session)return;
+  const allowed=await verifyAdmin();
+  if(allowed)await showDashboard();else await db.auth.signOut();
+ }catch(e){await db.auth.signOut();msg(e?.message||"تعذّر استعادة جلسة المدير.");}
+})();
 </script></body></html>
